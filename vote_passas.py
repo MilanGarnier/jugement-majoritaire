@@ -8,7 +8,7 @@ couleurs = [colorama.Back.WHITE,colorama.Back.RED,colorama.Back.LIGHTRED_EX, col
 
 # les mentions retenues sont celles qui conviennent à au moins la moité de la population
 seuil_mediane=0.50
-abstention_max=0.33
+seuil_abstention=0.33
 
 
 # agrege les votes par catégorie
@@ -45,12 +45,18 @@ def print_votes(decision,votes_agreg,color = couleurs,ignore_absention=True):
             print(couleurs[i_]+c+colorama.Back.RESET,end="")
 
     # affiche le nom du vote, le taux d'abstention
-    print(" -", decision, "- Abst =",votes_agreg[0]*100/sum(votes_agreg),"% - ", end = "")
-    
+    a = votes_agreg[0]/sum(votes_agreg)
+    print(" -", decision, "- Abst =",a*100,"% - ", end = "")
+
     # affiche le jugement majoritaire, le pourcentage d'opposants (Minf) et de partisans (Msup)
     j,mi,ms = jugement_majoritaire_vote(votes_agreg)
-    print("JugtMaj :", categories[j], "| Minf =",int(mi*1000)/10, "% - Msup =", int(ms*1000)/10, "%")
+    a = votes_agreg[0]/sum(votes_agreg)
+    print("JugtMaj :", categories[j], "| Minf =",int(mi*1000)/10, "% - Msup =", int(ms*1000)/10, "%",end="")
     
+    if a > seuil_abstention:
+        print(" - Hors course par abstention")
+    else:
+        print("")
     
 
 
@@ -73,6 +79,15 @@ def jugement_majoritaire_vote(votes_agreg) -> (int,list):
 def sort_comp(c1,c2):
     m1,m_inf1,m_sup1 = jugement_majoritaire_vote(c1[1])
     m2,m_inf2,m_sup2 = jugement_majoritaire_vote(c2[1])
+
+    a1 = c1[1][0]/sum(c1[1])
+    a2 = c2[1][0]/sum(c2[1])
+
+    if a1 > seuil_abstention and a2 < seuil_abstention:
+        return +1
+    elif a2 > seuil_abstention and a1 < seuil_abstention:
+        return -1
+
 
     if m1 < m2:
         return +1
