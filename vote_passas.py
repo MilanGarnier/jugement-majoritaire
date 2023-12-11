@@ -1,0 +1,198 @@
+import colorama # couleur dans les résultats
+from functools import cmp_to_key
+
+
+categories = ["abstention","très défavorable", "défavorable", "neutre", "favorable", "très favorable"]
+couleurs = [colorama.Back.WHITE,colorama.Back.RED,colorama.Back.LIGHTRED_EX, colorama.Back.YELLOW,colorama.Back.GREEN,colorama.Back.BLUE]
+
+
+# les mentions retenues sont celles qui conviennent à au moins la moité de la population
+seuil_mediane=0.50
+abstention_max=0.33
+
+
+# agrege les votes par catégorie
+def agreg_votes(votes) -> list:
+    l = [0] * len(categories)
+    for i in range(len(votes)):
+        l[votes[i]] += 1
+    return l
+
+
+def print_votes(decision,votes_agreg,color = couleurs,ignore_absention=True):
+    taille_barre=50 # taille du spectre des votes sur l'écran
+
+    # afficher ou non l'abstention dans la barre de votes
+    if ignore_absention==False:
+        scale = taille_barre/sum(votes_agreg)
+        l = len(votes_agreg)
+    else:
+        scale = taille_barre/sum(votes_agreg[1:])
+        l = len(votes_agreg)-1
+    
+    # dessin de la barre
+    avanct_barre=0
+    nb_caracteres = 0
+    for i in range(l):
+        i_ = len(votes_agreg)-i-1
+        avanct_barre += scale*votes_agreg[i_]
+        while(nb_caracteres < avanct_barre):
+            nb_caracteres += 1
+            if nb_caracteres==int(seuil_mediane*(scale*sum(votes_agreg[1:])))+1:
+                c="|"
+            else:
+                c=" "
+            print(couleurs[i_]+c+colorama.Back.RESET,end="")
+
+    # affiche le nom du vote, le taux d'abstention
+    print(" -", decision, "- Abst =",votes_agreg[0]*100/sum(votes_agreg),"% - ", end = "")
+    
+    # affiche le jugement majoritaire, le pourcentage d'opposants (Minf) et de partisans (Msup)
+    j,mi,ms = jugement_majoritaire_vote(votes_agreg)
+    print("JugtMaj :", categories[j], "| Minf =",int(mi*1000)/10, "% - Msup =", int(ms*1000)/10, "%")
+    
+    
+
+
+# retourne le jugement majoritaire + les parts de votes pour des mentions sup et inf en cas de départage
+def jugement_majoritaire_vote(votes_agreg) -> (int,list):
+    mention_majoritaire = len(votes_agreg) # 1+meilleure mention
+    total_votes_hors_abs = sum(votes_agreg[1:])
+    a = 0 # votes pour les mentions parcourues
+    while a/total_votes_hors_abs < seuil_mediane:
+        mention_majoritaire -= 1
+        a += votes_agreg[mention_majoritaire]
+    
+    # calcul des nombres d'opposants et de partisans
+    m_inf = sum(votes_agreg[1:mention_majoritaire])/total_votes_hors_abs # [1:] signifie qu'on exclut l'abstention
+    m_sup = sum(votes_agreg[mention_majoritaire+1:])/total_votes_hors_abs
+    return mention_majoritaire, m_inf, m_sup # pas de départage pour l'instant
+
+
+# fonction de comparaison entre 2 candidats (nom,votes)
+def sort_comp(c1,c2):
+    m1,m_inf1,m_sup1 = jugement_majoritaire_vote(c1[1])
+    m2,m_inf2,m_sup2 = jugement_majoritaire_vote(c2[1])
+
+    if m1 < m2:
+        return +1
+    if m1 > m2:
+        return -1
+
+    m = max([m_inf1, m_sup1, m_inf2, m_sup2])
+    
+    if m == m_sup1:
+        if m >  m_sup2:
+            return -1
+
+    if m == m_sup2:
+        if m >  m_sup1:
+            return +1
+
+    if m == m_inf1:
+        if m >  m_inf2:
+            return +1
+
+    if m == m_inf2:
+        if m >  m_inf1:
+            return -1
+
+    # le cas du départage très chiant qui reste sera fait à la main (cf wikipedia) si la situation l'impose
+    print(" - ALED NEED DEPARTAGE ENTRE", c1[0], "ET", c2[0])
+
+    # affiche le détail des votes et demande un résultat  
+    print(c1[1],end=""), print_votes(c1[0],c1[1])
+    print(c2[1],end=""), print_votes(c2[0],c2[1]) 
+    i = int(input("Rentrer 1 si {} est mieux classé que {}, -1 sinon".format(m1,m2)))
+    assert i == -1 or i == 1
+    
+    return i
+
+
+def mariage_stable(candidats, postes, preferences_candidats, preferences_postes):
+    associations = {}
+    candidats_libres = list(candidats)
+
+    while candidats_libres:
+        candidat = candidats_libres.pop(0)
+        preferences_c = preferences_candidats[candidat]
+
+        for poste in preferences_c:
+            employe_actuel = associations.get(poste)
+            if employe_actuel is None:
+                # Le poste est libre, le candidat l'occupe
+                associations[poste] = candidat
+                break
+            else:
+                # Le poste est occupé, on compare les candidats
+                preferences_p = preferences_postes[poste]
+                if preferences_p.index(candidat) < preferences_p.index(employe_actuel):
+                    # Le nouveau candidat est préféré
+                    candidats_libres.append(employe_actuel)
+                    associations[poste] = candidat
+                    break
+
+    return associations
+
+
+
+
+# import des résultats des votes, et des voeux des candidat.e.s
+from voeux_test import noms_postes, preference_candidats, df
+
+
+# affichage des résultats
+for c in preference_candidats.keys():
+    print(c, preference_candidats[c])
+
+assert input("Valider ? [y/n]") == "y"
+
+
+# postes = { (clé:str) : [ (candidat:str , votes_agreg:str) * n ] }
+postes = {}
+for p in noms_postes:
+    postes[p] = []
+
+
+# itère sur les réponses de chaque question
+for nom_colonne, valeurs_colonne in df.items():
+    
+    if nom_colonne[0:4] == "Pour": # distingue les colonnes d'en-tête des colonnes de réponse aux questions
+        
+        s = nom_colonne.split(" au poste de ")
+        candidat, poste = s[0][5:], s[1].split(",")[0]
+        
+        # agrège les votes présents dans la colonne
+        votes = []
+        for v in valeurs_colonne.items():
+            votes.append(categories.index(v[1]))
+        votes_agreg = agreg_votes(votes)
+        
+        postes[poste].append((candidat,votes_agreg))
+
+
+# classe les candidat.e.s sur chaque poste
+for p in postes.keys():
+    print("Classement pour {}".format(p))
+    postes[p] = sorted(postes[p], key=cmp_to_key(sort_comp))
+    
+    cl = 0 # (purement esthétique pour afficher le classement "1.", "2." ...)
+    for e in postes[p]:
+        cl += 1; print("{}. ".format(cl),end="")
+        print_votes("{} en {}".format(e[0], p), e[1],ignore_absention=False)
+
+
+# liste des candidats et des postes
+candidats_libres = list(preference_candidats.keys())
+postes_libres = list(noms_postes)
+
+# preferences_candidats a déjà été defini, il ne reste plus qu'à construire les classements de chaque poste
+preference_postes = {}
+for k in postes.keys():
+    preference_postes[k] = [ i[0] for i in postes[k] ]
+
+
+# affectation avec l'algorithme des mariages stables
+resultat = mariage_stable(candidats_libres, postes_libres, preference_candidats, preference_postes)
+
+print(resultat)
