@@ -24,4 +24,3 @@ preference_candidats = {
 }
 
 file_vote = "votes_passas.xlsx"
-df = pd.read_excel(file_vote)

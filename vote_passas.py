@@ -5,10 +5,29 @@ from functools import cmp_to_key
 categories = ["s'abstenir","n'incarnerait pas bien", "avis mitigé", "incarnerait bien", "incarnerait très bien", "incarnerait parfaitement"]
 couleurs = [colorama.Back.WHITE,colorama.Back.RED,colorama.Back.LIGHTRED_EX, colorama.Back.YELLOW,colorama.Back.GREEN,colorama.Back.BLUE]
 
+def genere_question(c : str,p : str) -> str:
+    return "Je pense que {} _ le poste de {}".format(c,p)
+
+def split(phrase :str) -> tuple : # renvoie le candidat et le poste, et l'index de la mention retenue
+    # phrase = "Je pense que Intel _ le poste de Truc"
+    assert phrase[:13] == "Je pense que "
+    phrase = phrase[13:]
+
+    # phrase = "Intel _ le poste de Truc"
+    s = phrase.split(" ")
+    
+    c = s[0] # extrait le prénom
+    phrase = phrase[len(c)+1:]
+    
+    # phrase = "_ le poste de Truc"
+    s = phrase.split(" le poste de ")
+    p = s[1]
+
+    return c,p
 
 # les mentions retenues sont celles qui conviennent à au moins la moité de la population
 seuil_mediane=0.50
-seuil_abstention=0.33
+seuil_abstention=0.50
 
 
 # agrege les votes par catégorie
@@ -149,65 +168,85 @@ def mariage_stable(candidats, postes, preferences_candidats, preferences_postes)
 
     return associations
 
-
-
-
 # import des résultats des votes, et des voeux des candidat.e.s
-from voeux_test import noms_postes, preference_candidats, df
+from voeux import noms_postes, preference_candidats, file_vote
 
 
-# affichage des résultats
-for c in preference_candidats.keys():
-    print(c, preference_candidats[c])
-
-assert input("Valider ? [y/n]") == "y"
-
-
-# postes = { (clé:str) : [ (candidat:str , votes_agreg:str) * n ] }
-postes = {}
-for p in noms_postes:
-    postes[p] = []
+def genere_questions():
+    for p in noms_postes:
+        if "2" in p:
+            continue
+        l = sorted([ c for c in preference_candidats.keys() if p in preference_candidats[c] ])
+        for c in l:
+            print( genere_question(c,p) )
 
 
-# itère sur les réponses de chaque question
-for nom_colonne, valeurs_colonne in df.items():
-    
-    if nom_colonne[0:4] == "Pour": # distingue les colonnes d'en-tête des colonnes de réponse aux questions
+def main_resultats_vote():
+    df = pd.read_excel(file_vote)
+
+    # affichage des résultats
+    for c in preference_candidats.keys():
+        print(c, preference_candidats[c])
+
+    assert input("Valider ? [y/n]") == "y"
+
+
+    # postes = { (clé:str) : [ (candidat:str , votes_agreg:str) * n ] }
+    postes = {}
+    for p in noms_postes:
+        postes[p] = []
+
+
+    # itère sur les réponses de chaque question
+    for nom_colonne, valeurs_colonne in df.items():
         
-        s = nom_colonne.split(" au poste de ")
-        candidat, poste = s[0][5:], s[1].split(",")[0]
+        if nom_colonne[0:4] == "Je p": # distingue les colonnes d'en-tête des colonnes de réponse aux questions
+            candidat, poste = split(nom_colonne)
+            
+            # agrège les votes présents dans la colonne
+            votes = []
+            for v in valeurs_colonne.items():
+                votes.append(categories.index(v[1]))
+            votes_agreg = agreg_votes(votes)
+            
+            postes[poste].append((candidat,votes_agreg))
+
+
+    # classe les candidat.e.s sur chaque poste
+    for p in postes.keys():
+        print("Classement pour {}".format(p))
+        postes[p] = sorted(postes[p], key=cmp_to_key(sort_comp))
         
-        # agrège les votes présents dans la colonne
-        votes = []
-        for v in valeurs_colonne.items():
-            votes.append(categories.index(v[1]))
-        votes_agreg = agreg_votes(votes)
-        
-        postes[poste].append((candidat,votes_agreg))
+        cl = 0 # (purement esthétique pour afficher le classement "1.", "2." ...)
+        for e in postes[p]:
+            cl += 1; print("{}. ".format(cl),end="")
+            print_votes("{} en {}".format(e[0], p), e[1],ignore_absention=False)
 
 
-# classe les candidat.e.s sur chaque poste
-for p in postes.keys():
-    print("Classement pour {}".format(p))
-    postes[p] = sorted(postes[p], key=cmp_to_key(sort_comp))
-    
-    cl = 0 # (purement esthétique pour afficher le classement "1.", "2." ...)
-    for e in postes[p]:
-        cl += 1; print("{}. ".format(cl),end="")
-        print_votes("{} en {}".format(e[0], p), e[1],ignore_absention=False)
+    # liste des candidats et des postes
+    candidats_libres = list(preference_candidats.keys())
+    postes_libres = list(noms_postes)
+
+    # preferences_candidats a déjà été defini, il ne reste plus qu'à construire les classements de chaque poste
+    preference_postes = {}
+    for k in postes.keys():
+        preference_postes[k] = [ i[0] for i in postes[k] ]
 
 
-# liste des candidats et des postes
-candidats_libres = list(preference_candidats.keys())
-postes_libres = list(noms_postes)
+    # affectation avec l'algorithme des mariages stables
+    resultat = mariage_stable(candidats_libres, postes_libres, preference_candidats, preference_postes)
 
-# preferences_candidats a déjà été defini, il ne reste plus qu'à construire les classements de chaque poste
-preference_postes = {}
-for k in postes.keys():
-    preference_postes[k] = [ i[0] for i in postes[k] ]
+    print(resultat)
 
 
-# affectation avec l'algorithme des mariages stables
-resultat = mariage_stable(candidats_libres, postes_libres, preference_candidats, preference_postes)
+def main_preparation():
+    print(colorama.Style.BRIGHT + "-- Liste des questions :" + colorama.Style.RESET_ALL )
+    genere_questions()
+    print(colorama.Style.BRIGHT + "-- Liste des réponses possibles :" + colorama.Style.RESET_ALL)
+    for m in categories: 
+        print(m)
 
-print(resultat)
+
+assert split(genere_question("Moi","Prez"))==("Moi","Prez")
+assert len(categories) >= 5
+assert agreg_votes([1,3,4,2,2,0,1,2,3]) == [1,2,3,2,1]+[0]*(len(categories)-5)
