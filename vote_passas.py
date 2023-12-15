@@ -2,7 +2,7 @@ import colorama # couleur dans les résultats
 from functools import cmp_to_key
 
 
-categories = ["abstention","très défavorable", "défavorable", "neutre", "favorable", "très favorable"]
+categories = ["s'abstenir","n'incarnerait pas bien", "avis mitigé", "incarnerait bien", "incarnerait très bien", "incarnerait parfaitement"]
 couleurs = [colorama.Back.WHITE,colorama.Back.RED,colorama.Back.LIGHTRED_EX, colorama.Back.YELLOW,colorama.Back.GREEN,colorama.Back.BLUE]
 
 
