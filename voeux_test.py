@@ -1,5 +1,3 @@
-import pandas as pd # intégration avec xlsx de sortie
-
 noms_postes = [ "Prez", "Trez", "SecGen", "Vice-Prez", "VPrez Carbone", "VP Relations Campus", "VP Event", "VP Tri&Jardin", "VP Projets Vrac", "VP Com", "VPépin" ]
 
 preference_candidats = {
@@ -11,4 +9,3 @@ preference_candidats = {
 
 
 file_vote = "vote_tests.xlsx"
-df = pd.read_excel(file_vote)

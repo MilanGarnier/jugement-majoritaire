@@ -1,6 +1,6 @@
 import colorama # couleur dans les résultats
 from functools import cmp_to_key
-
+import pandas as pd # intégration avec xlsx de sortie
 
 categories = ["s'abstenir","n'incarnerait pas bien", "avis mitigé", "incarnerait bien", "incarnerait très bien", "incarnerait parfaitement"]
 couleurs = [colorama.Back.WHITE,colorama.Back.RED,colorama.Back.LIGHTRED_EX, colorama.Back.YELLOW,colorama.Back.GREEN,colorama.Back.BLUE]
@@ -8,9 +8,10 @@ couleurs = [colorama.Back.WHITE,colorama.Back.RED,colorama.Back.LIGHTRED_EX, col
 def genere_question(c : str,p : str) -> str:
     return "Je pense que {} _ le poste de {}".format(c,p)
 
-def split(phrase :str) -> tuple : # renvoie le candidat et le poste, et l'index de la mention retenue
+def split(phrase :str) -> (str,str) : # renvoie le candidat et le poste, et l'index de la mention retenue
     # phrase = "Je pense que Intel _ le poste de Truc"
-    assert phrase[:13] == "Je pense que "
+    if phrase[:13] != "Je pense que ":
+        raise ValueError("Mauvaise phrase en entrée de split(phrase:str)->tuple")
     phrase = phrase[13:]
 
     # phrase = "Intel _ le poste de Truc"
@@ -26,27 +27,27 @@ def split(phrase :str) -> tuple : # renvoie le candidat et le poste, et l'index 
     return c,p
 
 # les mentions retenues sont celles qui conviennent à au moins la moité de la population
-seuil_mediane=0.50
-seuil_abstention=0.50
+SEUIL_MEDIANE=0.50
+SEUIL_ABSTENTION=0.50
 
 
 # agrege les votes par catégorie
-def agreg_votes(votes) -> list:
+def agreg_votes(votes : list) -> list:
     l = [0] * len(categories)
-    for i in range(len(votes)):
-        l[votes[i]] += 1
+    for v in votes:
+        l[v] += 1
     return l
 
 
-def print_votes(decision,votes_agreg,color = couleurs,ignore_absention=True):
-    taille_barre=50 # taille du spectre des votes sur l'écran
+def print_votes(decision : str, votes_agreg : list,color = couleurs,ignore_abstention=True):
+    TAILLE_BARRE=50 # taille du spectre des votes sur l'écran
 
     # afficher ou non l'abstention dans la barre de votes
-    if ignore_absention==False:
-        scale = taille_barre/sum(votes_agreg)
+    if ignore_abstention==False:
+        scale = TAILLE_BARRE/sum(votes_agreg)
         l = len(votes_agreg)
     else:
-        scale = taille_barre/sum(votes_agreg[1:])
+        scale = TAILLE_BARRE/sum(votes_agreg[1:])
         l = len(votes_agreg)-1
     
     # dessin de la barre
@@ -57,7 +58,7 @@ def print_votes(decision,votes_agreg,color = couleurs,ignore_absention=True):
         avanct_barre += scale*votes_agreg[i_]
         while(nb_caracteres < avanct_barre):
             nb_caracteres += 1
-            if nb_caracteres==int(seuil_mediane*(scale*sum(votes_agreg[1:])))+1:
+            if nb_caracteres==int(SEUIL_MEDIANE*(scale*sum(votes_agreg[1:])))+1:
                 c="|"
             else:
                 c=" "
@@ -72,7 +73,7 @@ def print_votes(decision,votes_agreg,color = couleurs,ignore_absention=True):
     a = votes_agreg[0]/sum(votes_agreg)
     print("JugtMaj :", categories[j], "| Minf =",int(mi*1000)/10, "% - Msup =", int(ms*1000)/10, "%",end="")
     
-    if a > seuil_abstention:
+    if a > SEUIL_ABSTENTION:
         print(" - Hors course par abstention")
     else:
         print("")
@@ -80,11 +81,11 @@ def print_votes(decision,votes_agreg,color = couleurs,ignore_absention=True):
 
 
 # retourne le jugement majoritaire + les parts de votes pour des mentions sup et inf en cas de départage
-def jugement_majoritaire_vote(votes_agreg) -> (int,list):
+def jugement_majoritaire_vote(votes_agreg : list) -> (int,list):
     mention_majoritaire = len(votes_agreg) # 1+meilleure mention
     total_votes_hors_abs = sum(votes_agreg[1:])
     a = 0 # votes pour les mentions parcourues
-    while a/total_votes_hors_abs < seuil_mediane:
+    while a/total_votes_hors_abs < SEUIL_MEDIANE:
         mention_majoritaire -= 1
         a += votes_agreg[mention_majoritaire]
     
@@ -102,9 +103,9 @@ def sort_comp(c1,c2):
     a1 = c1[1][0]/sum(c1[1])
     a2 = c2[1][0]/sum(c2[1])
 
-    if a1 > seuil_abstention and a2 < seuil_abstention:
+    if a1 > SEUIL_ABSTENTION and a2 < SEUIL_ABSTENTION:
         return +1
-    elif a2 > seuil_abstention and a1 < seuil_abstention:
+    elif a2 > SEUIL_ABSTENTION and a1 < SEUIL_ABSTENTION:
         return -1
 
 
@@ -143,7 +144,7 @@ def sort_comp(c1,c2):
     return i
 
 
-def mariage_stable(candidats, postes, preferences_candidats, preferences_postes):
+def mariage_stable(candidats : list, postes : list, preferences_candidats : dict, preferences_postes : dict):
     associations = {}
     candidats_libres = list(candidats)
 
