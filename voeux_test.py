@@ -10,5 +10,5 @@ preference_candidats = {
 }
 
 
-file_vote = "vote_test_scenario_caps.xlsx"
+file_vote = "vote_tests.xlsx"
 df = pd.read_excel(file_vote)
