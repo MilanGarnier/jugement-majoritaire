@@ -1,4 +1,4 @@
-noms_postes = [ "Prez", "Trez", "SecGen", "Vice-Prez", "VPrez Carbone", "VP Relations Campus", "VP Event", "VP Tri&Jardin", "VP Projets Vrac", "VP Projets Vrac 2", "VP Com", "VPépin" ]
+noms_postes = [ "Prez", "Trez", "SecGen", "Vice-Prez", "VPrez Carbone", "VP Relations Campus", "VP Event", "VP Tri&Jardin", "VP Projets Vrac 1", "VP Projets Vrac 2", "VP Com", "VPépin" ]
 
 preference_candidats = {
     "Alexandre" : [ noms_postes[0], noms_postes[5], noms_postes[1], noms_postes[3]],
@@ -22,3 +22,5 @@ preference_candidats = {
 }
 
 file_vote = "votes_passas.xlsx"
+
+print(sorted(preference_candidats.keys()))

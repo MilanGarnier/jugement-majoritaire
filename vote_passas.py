@@ -71,8 +71,10 @@ def print_votes(decision : str, votes_agreg : list,color = couleurs,ignore_abste
     # affiche le jugement majoritaire, le pourcentage d'opposants (Minf) et de partisans (Msup)
     j,mi,ms = jugement_majoritaire_vote(votes_agreg)
     a = votes_agreg[0]/sum(votes_agreg)
-    print("JugtMaj :", categories[j], "| Minf =",int(mi*1000)/10, "% - Msup =", int(ms*1000)/10, "%",end="")
+    print("JugtMaj :", categories[j], "| Minf =",int(mi*1000)/10, "% - Msup =", int(ms*1000)/10, "% ",end="")
     
+    print(votes_agreg, end="")
+
     if a > SEUIL_ABSTENTION:
         print(" - Hors course par abstention")
     else:
@@ -138,7 +140,7 @@ def sort_comp(c1,c2):
     # affiche le détail des votes et demande un résultat  
     print(c1[1],end=""), print_votes(c1[0],c1[1])
     print(c2[1],end=""), print_votes(c2[0],c2[1]) 
-    i = int(input("Rentrer 1 si {} est mieux classé que {}, -1 sinon".format(m1,m2)))
+    i = int(input("Rentrer -1 si {} est mieux classé que {}, 1 sinon :".format(c1[0],c2[0])))
     assert i == -1 or i == 1
     
     return i
@@ -207,21 +209,30 @@ def main_resultats_vote():
             # agrège les votes présents dans la colonne
             votes = []
             for v in valeurs_colonne.items():
-                votes.append(categories.index(v[1]))
+                try:
+                    votes.append(categories.index(v[1]))
+                except:
+                    votes.append(0) # s'abstenir en cas d'absence de réponse à la question
             votes_agreg = agreg_votes(votes)
             
-            postes[poste].append((candidat,votes_agreg))
+            if poste == "VP Projets Vrac":
+                postes[poste+" 1"].append((candidat,votes_agreg))
+                postes[poste+" 2"].append((candidat,votes_agreg))
+            else:
+                postes[poste].append((candidat,votes_agreg))
 
 
     # classe les candidat.e.s sur chaque poste
     for p in postes.keys():
-        print("Classement pour {}".format(p))
+        print("Classement de {} en cours...".format(p))
         postes[p] = sorted(postes[p], key=cmp_to_key(sort_comp))
-        
+    
+    for p in postes.keys():
+        print("Classement pour {}".format(p))
         cl = 0 # (purement esthétique pour afficher le classement "1.", "2." ...)
         for e in postes[p]:
             cl += 1; print("{}. ".format(cl),end="")
-            print_votes("{} en {}".format(e[0], p), e[1],ignore_absention=False)
+            print_votes("{} en {}".format(e[0], p), e[1],ignore_abstention=False)
 
 
     # liste des candidats et des postes
@@ -251,3 +262,6 @@ def main_preparation():
 assert split(genere_question("Moi","Prez"))==("Moi","Prez")
 assert len(categories) >= 5
 assert agreg_votes([1,3,4,2,2,0,1,2,3]) == [1,2,3,2,1]+[0]*(len(categories)-5)
+
+main_preparation()
+main_resultats_vote()
